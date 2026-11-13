@@ -51,7 +51,7 @@ Version 1.0 umfasst alle Anforderungen mit Priorität *Muss* (37 von 44). *Soll*
 | FA-01 | Das Bilderverzeichnis ist read-only unter `/photos` eingebunden. Die App schreibt dort nie. | Muss |
 | FA-02 | Erkannt werden Ordner der ersten Ebene mit dem Muster `yyyy-mm-dd_<Titel>`. Datum und Titel (Unterstriche als Leerzeichen) kommen aus dem Namen. | Muss |
 | FA-03 | Berücksichtigt werden nur JPEG-Dateien (`.jpg`, `.jpeg`, Groß-/Kleinschreibung egal), auch in Unterordnern beliebiger Tiefe; sie zählen, als lägen sie direkt im Ordner. Je Ordner wird die Zahl dieser Bilder ermittelt. | Muss |
-| FA-04 | Scan beim Start, im Intervall `SCAN_INTERVAL_SEC` und auf Knopfdruck. Ergebnisse gehen per WebSocket an die Oberfläche. | Muss |
+| FA-04 | Scan beim Start, auf Knopfdruck und bei Bedarf: beim Einschalten des Rahmens und beim Öffnen der Oberfläche, wenn der letzte Scan älter als `SCAN_INTERVAL_SEC` ist. Im Intervall `SCAN_INTERVAL_SEC` nur, solange eine Oberfläche verbunden oder der Rahmen eingeschaltet ist. Ergebnisse gehen per WebSocket an die Oberfläche. | Muss |
 | FA-05 | Ordner ohne gültiges Datumspräfix werden ignoriert und im Log (Stufe `debug`) genannt. | Muss |
 
 ### 3.2 Vorschau
@@ -110,7 +110,7 @@ Version 1.0 umfasst alle Anforderungen mit Priorität *Muss* (37 von 44). *Soll*
 | ID | Anforderung | Prio |
 |---|---|---|
 | FA-32 | Zuschnitt und Verkleinerung wie in photorahmen: Aus jedem Original entsteht ein Rahmenbild mit EXIF-Rotation, Zielgröße `TARGET_WIDTH` × `TARGET_HEIGHT`, Zuschnitt per `FIT_MODE` (`crop`, `fill`, `crop+fill`) mit `CROP_GRAVITY` und `FILL_BACKGROUND`, optimiert als JPEG (`JPEG_QUALITY`, Metadaten entfernt). **Auf die Karte gelangen ausschließlich Rahmenbilder, nie Originale****.** | Muss |
-| FA-33 | Rahmenbilder liegen im Cache-Ordner `/cache/frame`, Schlüssel aus Pfad, Änderungszeit und Konfigurations-Hash. Aufbereitet wird nur, was ausgewählt ist und noch nicht im Cache liegt. Nicht mehr ausgewählte Rahmenbilder werden aufgeräumt. Ändert sich die Zielkonfiguration, wird alles neu aufbereitet. | Muss |
+| FA-33 | Rahmenbilder liegen im Cache-Ordner `/cache/frame`, Schlüssel aus Pfad, Änderungszeit und Konfigurations-Hash. Aufbereitet wird nur, was ausgewählt ist, noch nicht im Cache liegt und im Sync tatsächlich übertragen wird – nicht vorab im Hintergrund. Nicht mehr ausgewählte Rahmenbilder werden nach dem Sync aufgeräumt. Ändert sich die Zielkonfiguration, wird alles neu aufbereitet. | Muss |
 | FA-34 | Hochkantbilder werden nicht automatisch gedreht. | Muss |
 
 ### 3.8 Gerät: Status und Ein/Aus
@@ -183,7 +183,7 @@ Alle Einstellungen per Umgebungsvariable. Werte in eckigen Klammern sind vom Nut
 |---|---|---|
 | `PHOTOS_DIR` | `/photos` | Pfad des read-only Bilderordners im Container |
 | `CACHE_DIR` | `/cache` | Cache-Ordner für Vorschauen (`thumbs/`) und Rahmenbilder (`frame/`) |
-| `SCAN_INTERVAL_SEC` | `3600` | Abstand der automatischen Ordner-Scans |
+| `SCAN_INTERVAL_SEC` | `3600` | Höchstalter des Ordner-Scans: Abstand der Intervall-Scans (nur bei offener Oberfläche oder eingeschaltetem Rahmen) und Grenze, ab der beim Einschalten bzw. Öffnen der Oberfläche neu gescannt wird |
 | `THUMB_SIZE` | `480` | Lange Kante der Vorschaubilder in px |
 | `THUMB_CONCURRENCY` | `2` | Parallele Lesezugriffe für Vorschauen |
 | `FLASHAIR_IP` | – | IP der Karte. Leer = Sync deaktiviert |

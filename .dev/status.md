@@ -11,7 +11,7 @@ Legende: ✅ umgesetzt und geprüft · 🟡 umgesetzt, Prüfung offen oder einge
 | FA-01 | ✅ | `/photos` in compose read-only; die App öffnet Originale nur lesend |
 | FA-02 | ✅ | `test/parse.test.ts`, `test/scanner.test.ts`; zusätzlich Jahresordner (siehe decisions.md) |
 | FA-03 | ✅ | Unterordner beliebiger Tiefe, `.jpg/.jpeg` ohne Rücksicht auf Groß-/Kleinschreibung (`scanner.test.ts`) |
-| FA-04 | ✅ | Start, `SCAN_INTERVAL_SEC`, Button „Ordner neu einlesen“; Ergebnis per WebSocket |
+| FA-04 | ✅ | Start, Button „Ordner neu einlesen“, bei Bedarf (Einschalten, Oberfläche geöffnet, Intervall nur bei Nutzung); `core.test.ts`. Ergebnis per WebSocket |
 | FA-05 | ✅ | Log `debug` „Ordner ohne gültiges Datumspräfix ignoriert“ |
 | FA-06 – FA-08 | ✅ | `/api/thumbs/:id`, Cache `/cache/thumbs`, Dateiname enthält Änderungszeit, `THUMB_CONCURRENCY` |
 | FA-09 – FA-14 | ✅ | Im Browser geprüft (Playwright, Desktop und Mobil) |
@@ -20,7 +20,7 @@ Legende: ✅ umgesetzt und geprüft · 🟡 umgesetzt, Prüfung offen oder einge
 | FA-24 | ✅ | Warnung in der UI; Abbruch bei vollem Speicher in `sync.test.ts` |
 | FA-25 – FA-30 | ✅ | `sync.test.ts` (Mock) und echte Karte: 300 Bilder in ca. 30 s, inkrementell, Spiegelbetrieb, Unterordner/`.Trash-1000` unberührt |
 | FA-31 | ✅ | Standard `dcim` + `random` (siehe decisions.md). `core.test.ts`: zufällige Nummern, „neu mischen“, Wechsel des Schemas. Echte Karte: 125 Bilder zufällig nummeriert |
-| FA-32 – FA-34 | ✅ | `processor.test.ts`; auf der Karte: 800 × 600, Baseline, ohne EXIF, EXIF-Rotation korrekt |
+| FA-32 – FA-34 | ✅ | `processor.test.ts`; auf der Karte: 800 × 600, Baseline, ohne EXIF, EXIF-Rotation korrekt. Aufbereitung nur im Sync, Aufräumen danach (`core.test.ts`); Sync-Dauer mit echter Karte ohne Vorab-Cache noch nicht neu gemessen |
 | FA-35 | ✅ | `op=108`, Icon online/offline |
 | FA-36 | 🟡 | Shelly schaltet (App, Taste am Plug, Neustart per `toggle_after` geprüft). Neustart nach Sync und Schleifenschutz in `restart.test.ts`. UI zeigt geplanten Neustart (Countdown) und übersprungenen Neustart mit Grund, gegen Mocks geprüft. Der Plug schaltet den Rahmen noch nicht, Boot-Verhalten deshalb nicht real geprüft |
 | FA-37 | 🟡 | Webhook per `curl`: Token, 202, genau ein Sync nach 30 s. Webhook im Shelly noch nicht eingerichtet |

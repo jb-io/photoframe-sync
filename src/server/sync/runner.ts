@@ -139,9 +139,13 @@ export async function runSync(planned: NamedImage[], deps: SyncDeps): Promise<Sy
     let consecutiveFailures = 0;
     const sizeOnCard = new Map(onCard.map((f) => [f.name.toUpperCase(), f.size]));
 
-    for (const img of diff.upload) {
+    for (const [index, img] of diff.upload.entries()) {
       if (deps.shouldAbort()) throw new SyncAbortedError('Sync abgebrochen');
       deps.onProgress({ phase: 'preparing', done, total });
+      // Das nächste Rahmenbild schon aufbereiten, während dieses hochlädt –
+      // so überlappen Rechenzeit und WLAN. Fehler meldet der eigentliche Aufruf.
+      const next = diff.upload[index + 1];
+      if (next) cache.ensureFrame(next.rel, next.frameKey).catch(() => undefined);
 
       let data: Buffer;
       try {

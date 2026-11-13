@@ -51,8 +51,10 @@ Ein Node.js-Prozess (Node 22, TypeScript, ESM) mit HTTP-Server, WebSocket, Scann
 
 1. **Plan** (`Core.recomputePlan`): Ordner aus Auswahl und heutigem Datum (TZ), Bilder je Ordner (bei Begrenzung zufällig mit Seed `Datum|Ordnername`), Reihenfolge chronologisch, Kartennamen nach `NAMING`/`NAMING_ORDER`. Ergebnis: Liste `{rel, frameKey, cardName}`.
 2. **pending** = Plan weicht von `card_files` ab. Das ist der Zustand „Sync ausstehend“.
-3. **Lauf** (`runSync`): Kartenliste lesen (nur Dateien direkt in `FLASHAIR_DIR`, Ordner werden verworfen), Diff bilden, Überzähliges löschen (nicht geschützt: schreibgeschützt/versteckt/System/Punktdateien), dann je Bild: Rahmenbild sicherstellen, Platz prüfen, ggf. alte Datei gleichen Namens löschen, hochladen, `card_files` aktualisieren.
-4. Danach Plan neu berechnen, Status per WebSocket verteilen.
+3. **Lauf** (`runSync`): Kartenliste lesen (nur Dateien direkt in `FLASHAIR_DIR`, Ordner werden verworfen), Diff bilden, Überzähliges löschen (nicht geschützt: schreibgeschützt/versteckt/System/Punktdateien), dann je Bild: Rahmenbild sicherstellen (das nächste wird parallel zum Upload schon aufbereitet), Platz prüfen, ggf. alte Datei gleichen Namens löschen, hochladen, `card_files` aktualisieren.
+4. Danach Plan neu berechnen, Rahmenbilder außerhalb des Plans aus `/cache/frame` löschen, Status per WebSocket verteilen.
+
+Rahmenbilder entstehen **nur im Sync**, nie vorab. Der Rahmen läuft meist nur einmal pro Woche; bei „Begrenzt pro Ordner“ ändert sich die Auswahl täglich, eine Vorab-Aufbereitung wäre an sechs von sieben Tagen umsonst.
 
 Der Rahmenbild-Schlüssel ist `sha1(rel, mtime, frameConfigHash)`. Ändert sich eine bildrelevante Variable (oder `FRAME_ENCODER_VERSION` in `config.ts`), entstehen neue Schlüssel: Alles wird neu aufbereitet und übertragen, alte Rahmenbilder werden aufgeräumt.
 
@@ -65,6 +67,19 @@ Der Rahmenbild-Schlüssel ist `sha1(rel, mtime, frameConfigHash)`. Ändert sich 
 | Karte wird erreichbar (Polling) | Sync, wenn `pending` und kein verzögerter Sync geplant ist |
 | Webhook / Einschalten per App / Taste am Plug | `booting`, Sync nach `POWER_ON_SYNC_DELAY_SEC`; weitere Auslöser in der Wartezeit werden ignoriert |
 | Scan findet Neues, Tageswechsel | Plan neu; Sync sofort, wenn online und sich der Plan geändert hat |
+
+## Scans
+
+Der Scan liest den ganzen Baum auf dem Netzlaufwerk. Er läuft deshalb nur, wenn jemand das Ergebnis braucht:
+
+| Anlass | Bedingung |
+|---|---|
+| Start der App, Button „Ordner neu einlesen“ | immer |
+| Rahmen eingeschaltet (Webhook, App, Taste) | letzter Scan älter als `SCAN_INTERVAL_SEC`; der verzögerte Sync wartet auf den Scan |
+| Oberfläche verbindet sich (WebSocket) | letzter Scan älter als `SCAN_INTERVAL_SEC` |
+| Intervall `SCAN_INTERVAL_SEC` | nur bei verbundener Oberfläche oder eingeschaltetem/erreichbarem Rahmen |
+
+Vorschauen entstehen nur auf Abruf des Browsers (`/api/thumbs/:id`).
 
 Läuft bereits ein Sync, wird ein Folgelauf vorgemerkt.
 

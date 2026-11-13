@@ -64,7 +64,9 @@ export class Core extends EventEmitter<{ message: [ServerMessage] }> {
   private syncRun?: Promise<void>;
   private syncAgain = false;
   private abortSync = false;
-  private prepareGeneration = 0;
+  private scanRun?: Promise<void>;
+  /** Verbundene Oberflächen (WebSocket) – nur dann lohnt ein Intervall-Scan */
+  private viewers = 0;
   private stopped = false;
 
   constructor(
@@ -115,7 +117,11 @@ export class Core extends EventEmitter<{ message: [ServerMessage] }> {
     else if (this.cfg.restartAfterSync) this.log.info({ offSec: this.cfg.restartOffSec }, 'Rahmen wird nach einem Sync mit Änderungen neu gestartet');
 
     void this.runScan();
-    this.every(this.cfg.scanIntervalSec * 1000, () => void this.runScan());
+    // Intervall-Scan nur, solange jemand die Ergebnisse braucht: eine offene
+    // Oberfläche oder ein eingeschalteter Rahmen. Sonst ruht das Netzlaufwerk.
+    this.every(this.cfg.scanIntervalSec * 1000, () => {
+      if (this.scanWanted()) void this.runScan();
+    });
     this.scheduleMidnight();
     void this.poll();
   }
@@ -127,7 +133,6 @@ export class Core extends EventEmitter<{ message: [ServerMessage] }> {
     this.cancelRestartDelay();
     clearTimeout(this.pollTimer);
     clearTimeout(this.delayedSyncTimer);
-    this.prepareGeneration += 1;
     if (this.syncRun) {
       this.log.info('Warte auf laufenden Upload …');
       await Promise.race([this.syncRun, new Promise((r) => setTimeout(r, 30_000))]);
@@ -165,8 +170,37 @@ export class Core extends EventEmitter<{ message: [ServerMessage] }> {
 
   // --- Ordner-Scan ------------------------------------------------------
 
-  async runScan(): Promise<void> {
-    if (this.scan.running) return;
+  /** Ordner scannen; läuft schon ein Scan, wird auf diesen gewartet. */
+  runScan(): Promise<void> {
+    this.scanRun ??= this.doScan().finally(() => {
+      this.scanRun = undefined;
+    });
+    return this.scanRun;
+  }
+
+  /** Scan nur, wenn der letzte älter als SCAN_INTERVAL_SEC ist. */
+  scanIfStale(reason: string): Promise<void> {
+    const last = this.scan.lastScanAt;
+    if (last !== null && Date.now() - last < this.cfg.scanIntervalSec * 1000) return this.scanRun ?? Promise.resolve();
+    this.log.debug({ reason }, 'Scan veraltet – wird erneuert');
+    return this.runScan();
+  }
+
+  private scanWanted(): boolean {
+    return this.viewers > 0 || this.device.power === true || this.device.cardOnline;
+  }
+
+  /** Eine Oberfläche hat sich verbunden: veralteten Scan erneuern. */
+  viewerConnected(): void {
+    this.viewers += 1;
+    void this.scanIfStale('Oberfläche geöffnet');
+  }
+
+  viewerDisconnected(): void {
+    this.viewers = Math.max(0, this.viewers - 1);
+  }
+
+  private async doScan(): Promise<void> {
     this.scan = { ...this.scan, running: true };
     this.emitMessage({ type: 'scan', scan: this.scan });
     const started = Date.now();
@@ -211,7 +245,8 @@ export class Core extends EventEmitter<{ message: [ServerMessage] }> {
 
   /**
    * Soll-Liste neu berechnen, Kartennamen vergeben, Ordnerstatus und
-   * Platzschätzung aktualisieren. Danach ggf. Aufbereitung und Sync anstoßen.
+   * Platzschätzung aktualisieren. Danach ggf. Sync anstoßen. Rahmenbilder
+   * entstehen erst im Sync – vorher wäre die Arbeit oft umsonst (Tageswechsel).
    */
   private recomputePlan(reason: string): void {
     const selection = this.store.selection();
@@ -270,12 +305,9 @@ export class Core extends EventEmitter<{ message: [ServerMessage] }> {
     this.emitMessage({ type: 'plan', plan: this.plan, today: this.today });
     this.log.debug({ reason, folders: folders.length, images: this.named.length, outOfDate }, 'Plan berechnet');
 
-    if (reason !== 'after-sync') {
-      void this.prepareFrames();
-      // Neue Ordner (Automatik), Tageswechsel o. Ä.: sofort übertragen, wenn online.
-      if (outOfDate && this.device.cardOnline && reason !== 'selection' && reason !== 'start') {
-        this.maybeAutoSync(reason);
-      }
+    // Neue Ordner (Automatik), Tageswechsel o. Ä.: sofort übertragen, wenn online.
+    if (outOfDate && this.device.cardOnline && !['after-sync', 'selection', 'start'].includes(reason)) {
+      this.maybeAutoSync(reason);
     }
   }
 
@@ -311,34 +343,18 @@ export class Core extends EventEmitter<{ message: [ServerMessage] }> {
     return this.device.cardFreeBytes + this.store.get<number>('cardReclaimableBytes', 0);
   }
 
-  /** Fehlende Rahmenbilder im Hintergrund aufbereiten, nicht mehr benötigte löschen. */
-  private async prepareFrames(): Promise<void> {
-    const generation = ++this.prepareGeneration;
-    // Kurz warten, damit mehrere Änderungen in Folge nur einen Lauf ergeben.
-    await new Promise((r) => setTimeout(r, 1000));
-    if (generation !== this.prepareGeneration) return;
-    const named = this.named;
-    let created = 0;
-    for (const img of named) {
-      if (generation !== this.prepareGeneration || this.stopped) return;
-      if (this.frameSizes.has(img.frameKey)) continue;
-      try {
-        await this.cache.ensureFrame(img.rel, img.frameKey);
-        const size = await this.cache.frameSize(img.frameKey);
-        if (size !== null) this.frameSizes.set(img.frameKey, size);
-        created += 1;
-      } catch (err) {
-        this.log.warn({ err, rel: img.rel }, 'Rahmenbild konnte nicht erzeugt werden');
-      }
-    }
-    if (generation !== this.prepareGeneration) return;
-    const keep = new Set(named.map((n) => n.frameKey));
-    await this.cache.cleanupFrames(keep);
-    for (const key of [...this.frameSizes.keys()]) if (!keep.has(key)) this.frameSizes.delete(key);
-    if (created) {
-      this.log.info({ created }, 'Rahmenbilder aufbereitet');
+  /**
+   * Nach einem Sync: Rahmenbilder löschen, die nicht mehr zum Plan gehören
+   * (FA-33), und die Größen für die Platzschätzung neu einlesen.
+   */
+  private async tidyFrameCache(): Promise<void> {
+    try {
+      await this.cache.cleanupFrames(new Set(this.named.map((n) => n.frameKey)));
+      this.frameSizes = await this.cache.frameSizes();
       this.plan = { ...this.plan, estimatedBytes: this.estimateBytes() };
       this.emitMessage({ type: 'plan', plan: this.plan, today: this.today });
+    } catch (err) {
+      this.log.warn({ err }, 'Cache der Rahmenbilder konnte nicht aufgeräumt werden');
     }
   }
 
@@ -452,6 +468,8 @@ export class Core extends EventEmitter<{ message: [ServerMessage] }> {
     this.log.info({ source }, 'Rahmen eingeschaltet');
     this.bootUntil = Date.now() + this.cfg.bootTimeoutSec * 1000;
     this.setDevice({ power: this.shelly ? true : this.device.power, booting: !this.device.cardOnline, restarting: false });
+    // Während der Rahmen startet, das Bilderverzeichnis auffrischen (falls nötig).
+    void this.scanIfStale('Rahmen eingeschaltet');
     this.scheduleDelayedSync(source);
     // Schneller prüfen, solange der Rahmen startet.
     clearTimeout(this.pollTimer);
@@ -593,6 +611,8 @@ export class Core extends EventEmitter<{ message: [ServerMessage] }> {
       this.delayedSyncTimer = undefined;
       this.setSync({ startsAt: null, phase: this.syncRun ? this.sync.phase : 'idle' });
       if (!this.card) return;
+      // Ein Scan aus der Einschaltphase soll in diesen Sync einfließen.
+      await this.scanRun;
       const online = await this.card.isReachable();
       this.setDevice({ cardOnline: online, booting: !online && Date.now() < this.bootUntil });
       if (online) {
@@ -690,6 +710,7 @@ export class Core extends EventEmitter<{ message: [ServerMessage] }> {
       }
     } finally {
       this.recomputePlan('after-sync');
+      await this.tidyFrameCache();
     }
   }
 }

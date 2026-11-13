@@ -137,9 +137,13 @@ export async function registerRoutes(app: FastifyInstance, core: Core): Promise<
 
   app.get('/api/ws', { websocket: true }, (socket) => {
     clients.add(socket);
+    core.viewerConnected();
     // Nach jedem (Re-)Connect: vollständiger Stand (FA-40).
     socket.send(JSON.stringify({ type: 'snapshot', ...core.snapshot() } satisfies ServerMessage));
-    socket.on('close', () => clients.delete(socket));
-    socket.on('error', () => clients.delete(socket));
+    const gone = () => {
+      if (clients.delete(socket)) core.viewerDisconnected();
+    };
+    socket.on('close', gone);
+    socket.on('error', gone);
   });
 }
