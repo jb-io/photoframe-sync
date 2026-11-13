@@ -3,9 +3,11 @@ import fs from 'node:fs';
 import type { FastifyInstance } from 'fastify';
 import type { WebSocket } from 'ws';
 import { z } from 'zod';
+import { secondsLeftInSlot, thumbSlot } from '../shared/thumbs.js';
 import type { ServerMessage } from '../shared/types.js';
 import { PER_FOLDER_MAX, PER_FOLDER_MIN, WINDOW_MAX, WINDOW_MIN } from '../shared/types.js';
 import type { Core } from './core.js';
+import { pickThumbImage } from './sync/plan.js';
 
 const selectionSchema = z.object({
   mode: z.enum(['auto', 'manual']),
@@ -122,12 +124,14 @@ export async function registerRoutes(app: FastifyInstance, core: Core): Promise<
   app.get<{ Params: { id: string } }>('/api/thumbs/:id', async (req, reply) => {
     const folder = core.folderById(req.params.id);
     if (!folder) return reply.code(404).send({ error: 'Ordner unbekannt' });
-    const first = core.store.images(folder.id)[0];
-    if (!first) return reply.code(404).send({ error: 'Ordner enthält keine Bilder' });
+    // Zufälliges Bild, alle 30 Minuten ein anderes; erzeugt erst bei Abruf.
+    const now = Date.now();
+    const pick = pickThumbImage(core.store.images(folder.id), folder.id, thumbSlot(now));
+    if (!pick) return reply.code(404).send({ error: 'Ordner enthält keine Bilder' });
     try {
-      const file = await core.cache.ensureThumb(folder.id, first.rel, first.mtimeMs);
+      const file = await core.cache.ensureThumb(folder.id, pick.rel, pick.mtimeMs);
       reply.header('Content-Type', 'image/jpeg');
-      reply.header('Cache-Control', 'public, max-age=3600');
+      reply.header('Cache-Control', `public, max-age=${secondsLeftInSlot(now)}`);
       return reply.send(fs.createReadStream(file));
     } catch (err) {
       req.log.warn({ err, folder: folder.path }, 'Vorschau fehlgeschlagen');

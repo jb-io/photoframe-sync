@@ -49,6 +49,15 @@ export function shuffled<T>(values: readonly T[], random: () => number): T[] {
 }
 
 /**
+ * Vorschaubild eines Ordners (FA-06): zufällig, mit Seed aus Halbstunden-Fenster
+ * und Ordner-ID. Innerhalb eines Fensters stabil, danach ein anderes Bild.
+ */
+export function pickThumbImage<T>(images: readonly T[], folderId: string, slot: number): T | undefined {
+  if (images.length === 0) return undefined;
+  return images[Math.floor(seededRandom(`thumb|${slot}|${folderId}`)() * images.length)];
+}
+
+/**
  * Begrenzung pro Ordner (FA-23): zufällige Auswahl mit Seed aus Tagesdatum und
  * Ordnername. Innerhalb eines Tages stabil, ab Mitternacht neu. Die gewählten
  * Bilder behalten ihre ursprüngliche Reihenfolge.

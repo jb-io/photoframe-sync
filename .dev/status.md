@@ -13,7 +13,7 @@ Legende: ✅ umgesetzt und geprüft · 🟡 umgesetzt, Prüfung offen oder einge
 | FA-03 | ✅ | Unterordner beliebiger Tiefe, `.jpg/.jpeg` ohne Rücksicht auf Groß-/Kleinschreibung (`scanner.test.ts`) |
 | FA-04 | ✅ | Start, Button „Ordner neu einlesen“, bei Bedarf (Einschalten, Oberfläche geöffnet, Intervall nur bei Nutzung); `core.test.ts`. Ergebnis per WebSocket |
 | FA-05 | ✅ | Log `debug` „Ordner ohne gültiges Datumspräfix ignoriert“ |
-| FA-06 – FA-08 | ✅ | `/api/thumbs/:id`, Cache `/cache/thumbs`, Dateiname enthält Änderungszeit, `THUMB_CONCURRENCY` |
+| FA-06 – FA-08 | ✅ | `/api/thumbs/:id`, zufälliges Bild je halbe Stunde (`thumbs.test.ts`), Cache `/cache/thumbs`, Dateiname enthält Pfad und Änderungszeit, `THUMB_CONCURRENCY` |
 | FA-09 – FA-14 | ✅ | Im Browser geprüft (Playwright, Desktop und Mobil) |
 | FA-15 – FA-21 | ✅ | Im Browser geprüft; Zeitraumlogik in `dates.test.ts`, `plan.test.ts` |
 | FA-22, FA-23 | ✅ | Tages-Seed in `plan.test.ts` |

@@ -58,7 +58,7 @@ Version 1.0 umfasst alle Anforderungen mit Priorität *Muss* (37 von 44). *Soll*
 
 | ID | Anforderung | Prio |
 |---|---|---|
-| FA-06 | Je Ordner ein Vorschaubild (erstes JPEG nach Pfad, Unterordner eingeschlossen), serverseitig verkleinert und in `/cache/thumbs` abgelegt. | Muss |
+| FA-06 | Je Ordner ein Vorschaubild: ein zufälliges JPEG des Ordners (Unterordner eingeschlossen), Seed aus Halbstunden-Fenster und Ordner-ID, also alle 30 Minuten ein anderes. Erzeugt wird es erst beim Abruf durch den Browser, serverseitig verkleinert und in `/cache/thumbs` abgelegt (je Ordner nur das aktuelle). | Muss |
 | FA-07 | Vorschauen laden lazy (nur sichtbare Kacheln) mit Platzhalter. Zugriffe auf das Netzlaufwerk sind auf `THUMB_CONCURRENCY` parallel begrenzt. | Muss |
 | FA-08 | Der Cache eines Ordners wird erneuert, wenn sich dessen Inhalt ändert (Änderungszeit). | Soll |
 

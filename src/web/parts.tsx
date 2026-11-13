@@ -1,5 +1,6 @@
 import type { ComponentChildren } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
+import { thumbUrl } from '../shared/thumbs.js';
 import * as I from './icons.js';
 import type { FolderVM, GroupVM, Model } from './model.js';
 import { PAGE_SIZES, PER_OPTIONS, TICKS } from './model.js';
@@ -11,7 +12,7 @@ export function Thumb({ id, children }: { id: string; children?: ComponentChildr
     <span class={`ph ${state === 'loading' ? 'loading' : ''}`}>
       {state !== 'error' && (
         <img
-          src={`/api/thumbs/${id}`}
+          src={thumbUrl(id, Date.now())}
           alt=""
           loading="lazy"
           decoding="async"

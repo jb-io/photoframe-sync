@@ -16,6 +16,7 @@ Ein Node.js-Prozess (Node 22, TypeScript, ESM) mit HTTP-Server, WebSocket, Scann
 |---|---|
 | `shared/types.ts` | Datentypen für REST und WebSocket (`Snapshot`, `ServerMessage`, `Selection` …) |
 | `shared/dates.ts` | Datumsrechnung auf `yyyy-mm-dd`-Strings (Server und Browser identisch) |
+| `shared/thumbs.ts` | Halbstunden-Fenster der Ordner-Vorschau, Cache-Dauer, Vorschau-URL |
 | `server/index.ts` | Start: Konfiguration, Store, Core, HTTP- und optional HTTPS-Server, SIGTERM |
 | `server/app.ts` | `buildApp`: Fastify-Instanz mit API, WebSocket, Oberfläche, optional HTTPS bzw. Umleitung |
 | `server/tls.ts` | Zertifikat laden (eigene Dateien) oder selbstsigniert erzeugen/wiederverwenden; Dateien beobachten |
@@ -79,7 +80,7 @@ Der Scan liest den ganzen Baum auf dem Netzlaufwerk. Er läuft deshalb nur, wenn
 | Oberfläche verbindet sich (WebSocket) | letzter Scan älter als `SCAN_INTERVAL_SEC` |
 | Intervall `SCAN_INTERVAL_SEC` | nur bei verbundener Oberfläche oder eingeschaltetem/erreichbarem Rahmen |
 
-Vorschauen entstehen nur auf Abruf des Browsers (`/api/thumbs/:id`).
+Vorschauen entstehen nur auf Abruf des Browsers (`/api/thumbs/:id`). Das Bild wählt `pickThumbImage` (`sync/plan.ts`) zufällig mit Seed `thumb|<Halbstunden-Fenster>|<Ordner-ID>`. Die Oberfläche hängt `?v=<Fenster>` an, die Antwort ist bis zum Fensterende cachebar. So lädt der Browser höchstens einmal je halbe Stunde und Ordner neu, und nur für sichtbare Kacheln.
 
 Läuft bereits ein Sync, wird ein Folgelauf vorgemerkt.
 
@@ -125,7 +126,7 @@ Abgesichert durch `test/restart.test.ts` mit Shelly-Mock, der wie der echte Webh
 | POST | `/api/power` | `{"on": true\|false}` über den Shelly |
 | POST | `/api/power/restart` | Rahmen neu starten (409, wenn aus) |
 | GET | `/api/hooks/power-on?token=` | Shelly-Webhook, antwortet sofort mit 202 |
-| GET | `/api/thumbs/:id` | Vorschau eines Ordners (JPEG) |
+| GET | `/api/thumbs/:id?v=` | Vorschau eines Ordners (JPEG, zufällig je halbe Stunde; `v` nur für den Browser-Cache) |
 | GET | `/api/ws` | WebSocket: zuerst `snapshot`, danach Teil-Updates |
 
 WebSocket-Nachrichten: `snapshot`, `folders`, `scan`, `selection`, `frame`, `device`, `sync`, `plan` (siehe `shared/types.ts`).

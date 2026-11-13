@@ -107,8 +107,9 @@ export class FrameCache {
   }
 
   /**
-   * Vorschau eines Ordners (erstes JPEG nach Pfad). Der Dateiname enthält die
-   * Änderungszeit, damit eine geänderte Vorlage eine neue Vorschau ergibt (FA-08).
+   * Vorschau eines Ordners aus dem übergebenen Bild. Der Dateiname enthält Pfad
+   * und Änderungszeit, damit eine geänderte Vorlage eine neue Vorschau ergibt
+   * (FA-08). Je Ordner bleibt nur die zuletzt erzeugte Vorschau liegen.
    */
   async ensureThumb(folderId: string, rel: string, mtimeMs: number): Promise<string> {
     const tag = createHash('sha1').update(`${rel}\0${Math.round(mtimeMs)}\0${this.cfg.thumbSize}`).digest('hex').slice(0, 10);

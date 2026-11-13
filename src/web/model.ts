@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { monthEnd, monthsBefore } from '../shared/dates.js';
+import { thumbUrl } from '../shared/thumbs.js';
 import type { Folder, Selection, Snapshot } from '../shared/types.js';
 import { PER_FOLDER_MAX, PER_FOLDER_MIN, WINDOW_MAX, WINDOW_MIN } from '../shared/types.js';
 import { actionError, api, connected, onServerMessage } from './store.js';
@@ -375,7 +376,7 @@ export function useModel(snap: Snapshot) {
     actionError: actionError.value,
     st,
     heroTitle: savedDesc,
-    frameThumb: firstOnFrame ? `/api/thumbs/${firstOnFrame.id}` : null,
+    frameThumb: firstOnFrame ? thumbUrl(firstOnFrame.id, Date.now()) : null,
     frameBadge: device.restarting ? 'Neustart …' : device.power === false ? 'Ausgeschaltet' : device.booting ? 'Startet …' : 'Nicht erreichbar',
     frameOffline: device.power === false || !online,
     devLabel: device.restarting ? 'Neustart …' : device.booting ? 'startet …' : online ? 'online' : 'offline',
