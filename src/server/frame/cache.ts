@@ -3,6 +3,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import type { Config } from '../config.js';
 import { createLimit } from '../limit.js';
+import { PhotoMount } from '../folders/mount.js';
 import type { Logger } from '../log.js';
 import { renderFrameImage, renderThumb } from './processor.js';
 
@@ -37,6 +38,7 @@ export class FrameCache {
   constructor(
     private cfg: Config,
     private log: Logger,
+    private photos: PhotoMount = new PhotoMount(undefined, log),
   ) {
     this.frameDir = path.join(cfg.cacheDir, 'frame');
     this.thumbDir = path.join(cfg.cacheDir, 'thumbs');
@@ -46,6 +48,11 @@ export class FrameCache {
   async init(): Promise<void> {
     await fs.mkdir(this.frameDir, { recursive: true });
     await fs.mkdir(this.thumbDir, { recursive: true });
+  }
+
+  /** Original lesen; hängt das Netzlaufwerk bei Bedarf ein. */
+  private readPhoto(rel: string): Promise<Buffer> {
+    return this.photos.use(() => fs.readFile(path.join(this.cfg.photosDir, rel)));
   }
 
   framePath(key: string): string {
@@ -64,7 +71,7 @@ export class FrameCache {
       const file = this.framePath(key);
       if (await exists(file)) return file;
       const started = Date.now();
-      const input = await fs.readFile(path.join(this.cfg.photosDir, rel));
+      const input = await this.readPhoto(rel);
       const output = await renderFrameImage(input, this.cfg.frame);
       await writeAtomic(file, output);
       this.log.debug({ rel, key, kb: Math.round(output.length / 1024), ms: Date.now() - started }, 'Rahmenbild erzeugt');
@@ -119,7 +126,7 @@ export class FrameCache {
     if (job) return job;
     const run = this.thumbLimit(async () => {
       if (await exists(file)) return file;
-      const input = await fs.readFile(path.join(this.cfg.photosDir, rel));
+      const input = await this.readPhoto(rel);
       await writeAtomic(file, await renderThumb(input, this.cfg.thumbSize));
       // Ältere Vorschauen desselben Ordners entfernen.
       for (const name of await fs.readdir(this.thumbDir)) {

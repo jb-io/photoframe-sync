@@ -22,6 +22,8 @@ const optionalString = z
 const schema = z.object({
   PORT: int(1, 65535).default(8080),
   PHOTOS_DIR: z.string().default('/photos'),
+  /** Einhängepunkt aus /etc/fstab, der nur bei Bedarf eingehängt wird */
+  PHOTOS_MOUNT: optionalString,
   DATA_DIR: z.string().default('/data'),
   CACHE_DIR: z.string().default('/cache'),
   SCAN_INTERVAL_SEC: int(30, 7 * 24 * 3600).default(3600),
@@ -97,6 +99,8 @@ export interface Config {
     redirect: boolean;
   };
   photosDir: string;
+  /** Bei Bedarf ein- und auszuhängender Einhängepunkt (fstab), sonst undefined */
+  photosMount?: string;
   dataDir: string;
   cacheDir: string;
   scanIntervalSec: number;
@@ -193,6 +197,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
       redirect: e.HTTP_REDIRECT,
     },
     photosDir: e.PHOTOS_DIR,
+    photosMount: e.PHOTOS_MOUNT,
     dataDir: e.DATA_DIR,
     cacheDir: e.CACHE_DIR,
     scanIntervalSec: e.SCAN_INTERVAL_SEC,

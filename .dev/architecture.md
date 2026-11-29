@@ -84,6 +84,12 @@ Vorschauen entstehen nur auf Abruf des Browsers (`/api/thumbs/:id`). Das Bild w�
 
 Läuft bereits ein Sync, wird ein Folgelauf vorgemerkt.
 
+## Netzlaufwerk bei Bedarf (`PHOTOS_MOUNT`)
+
+`folders/mount.ts` (`PhotoMount`) kapselt jeden Zugriff auf Originale: Scan, Vorschau und den ganzen Sync-Lauf (`use()`). Beim ersten Zugriff prüft es per `/proc/self/mountinfo`, ob am Einhängepunkt das Laufwerk aus der fstab hängt (Quelle oder Typ müssen passen, der Docker-Bind-Mount des leeren Ordners zählt nicht), und ruft sonst `mount <pfad>` auf. Nach 60 s ohne Zugriff folgt `umount <pfad>`, ebenso beim Beenden. Ein schon vorher eingehängtes Laufwerk bleibt unangetastet. Scheitert das Einhängen, bricht der Sync sofort mit der `mount`-Meldung ab, statt jedes Bild einzeln scheitern zu lassen.
+
+Im Container läuft die App als `node`. `mount` und `umount` sind SUID, `mount.cifs` setzt das Dockerfile auf SUID. Erlaubt ist das Einhängen nur für fstab-Einträge mit `users`. Der Kernel verlangt dafür `SYS_ADMIN` und `DAC_READ_SEARCH` im Container. `mount.cifs` liest die Zugangsdatei (`credentials=`) mit den Rechten des Aufrufers, sie muss also für UID/GID 1000 lesbar sein. Der Einhängepunkt auf dem Host muss UID 1000 gehören.
+
 ## HTTPS
 
 Mit `HTTPS_ENABLED=true` laufen zwei Fastify-Instanzen aus `buildApp` mit denselben Routen und demselben `Core`:

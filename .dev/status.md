@@ -34,7 +34,7 @@ Legende: ✅ umgesetzt und geprüft · 🟡 umgesetzt, Prüfung offen oder einge
 |---|---|---|
 | NFA-01 | ✅ | Node 22, TypeScript 6, Fastify 5, sharp, Vite, Preact |
 | NFA-02 | ✅ | 2.000 Ordner: Scan 190 ms, erste Seite nach ca. 240 ms im Browser |
-| NFA-03 | 🟡 | Nicht lesbares oder leer gewordenes Verzeichnis: letzter Scan bleibt, UI zeigt einen Hinweis. Noch kein automatisierter Test |
+| NFA-03 | 🟡 | Nicht lesbares oder leer gewordenes Verzeichnis: letzter Scan bleibt, UI zeigt einen Hinweis. Noch kein automatisierter Test. Optional `PHOTOS_MOUNT`: Einhängen bei Bedarf (`mount.test.ts`, im Container gegen Samba geprüft: Ein- und Aushängen, Fehler bei nicht erreichbarem Server) |
 | NFA-04 | ✅ | Uploads nacheinander, Timeouts, 3 Versuche, Abbruch nach 3 Fehlern in Folge |
 | NFA-05 | ✅ | Keine Anmeldung, Webhook-Token mit konstantem Zeitvergleich. Optional HTTPS (eigenes oder selbstsigniertes Zertifikat), im Test-Container aktiv und von außen geprüft (`https.test.ts`) |
 | NFA-06 | ✅ | `USER node` |

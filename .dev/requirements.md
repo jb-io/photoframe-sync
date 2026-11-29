@@ -182,6 +182,7 @@ Alle Einstellungen per Umgebungsvariable. Werte in eckigen Klammern sind vom Nut
 | Variable | Default | Bedeutung |
 |---|---|---|
 | `PHOTOS_DIR` | `/photos` | Pfad des read-only Bilderordners im Container |
+| `PHOTOS_MOUNT` | – | Optional: Einhängepunkt aus `/etc/fstab` (Optionen `users,noauto`). Die App führt vor Scan, Vorschau und Sync `mount <pfad>` aus und nach 60 s Leerlauf `umount <pfad>`. Braucht `cap_add: SYS_ADMIN, DAC_READ_SEARCH` und `apparmor:unconfined` |
 | `CACHE_DIR` | `/cache` | Cache-Ordner für Vorschauen (`thumbs/`) und Rahmenbilder (`frame/`) |
 | `SCAN_INTERVAL_SEC` | `3600` | Höchstalter des Ordner-Scans: Abstand der Intervall-Scans (nur bei offener Oberfläche oder eingeschaltetem Rahmen) und Grenze, ab der beim Einschalten bzw. Öffnen der Oberfläche neu gescannt wird |
 | `THUMB_SIZE` | `480` | Lange Kante der Vorschaubilder in px |

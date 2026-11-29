@@ -17,6 +17,17 @@ services:
       - photoframe_cache:/cache
       # Optional: eigenes Zertifikat (TLS_CERT_FILE/TLS_KEY_FILE auf /certs/… setzen)
       # - ./certs:/certs:ro
+      # Optional: Netzlaufwerk bei Bedarf einhängen (PHOTOS_MOUNT, siehe .env).
+      # Statt der /photos-Zeile oben den leeren Einhängepunkt (Besitzer UID 1000)
+      # unter demselben Pfad einbinden, dazu fstab und Zugangsdaten:
+      # - /srv/photos:/srv/photos
+      # - /etc/fstab:/etc/fstab:ro
+      # - /etc/photoframe-sync/smb-credentials:/etc/photoframe-sync/smb-credentials:ro
+    # cap_add:
+    #   - SYS_ADMIN
+    #   - DAC_READ_SEARCH
+    # security_opt:
+    #   - apparmor:unconfined
     restart: unless-stopped
 
 volumes:

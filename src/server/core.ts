@@ -16,6 +16,7 @@ import type { Store } from './db.js';
 import { FlashAir } from './device/flashair.js';
 import { Shelly } from './device/shelly.js';
 import { FrameCache } from './frame/cache.js';
+import { PhotoMount } from './folders/mount.js';
 import { ScanError, scanPhotos } from './folders/scanner.js';
 import type { Logger } from './log.js';
 import { assignCardNames, type NamedImage, plannedImages, selectedFolders } from './sync/plan.js';
@@ -28,6 +29,7 @@ const BOOT_POLL_MS = 5000;
 
 export class Core extends EventEmitter<{ message: [ServerMessage] }> {
   readonly cache: FrameCache;
+  readonly photos: PhotoMount;
   private card?: FlashAir;
   private shelly?: Shelly;
 
@@ -76,7 +78,8 @@ export class Core extends EventEmitter<{ message: [ServerMessage] }> {
     readonly version: string,
   ) {
     super();
-    this.cache = new FrameCache(cfg, log.child({ mod: 'cache' }));
+    this.photos = new PhotoMount(cfg.photosMount, log.child({ mod: 'mount' }));
+    this.cache = new FrameCache(cfg, log.child({ mod: 'cache' }), this.photos);
     if (cfg.flashair.ip) this.card = new FlashAir({ ...cfg.flashair, ip: cfg.flashair.ip });
     if (cfg.shelly.ip) this.shelly = new Shelly({ ...cfg.shelly, ip: cfg.shelly.ip });
     this.folders = store.folders();
@@ -137,6 +140,7 @@ export class Core extends EventEmitter<{ message: [ServerMessage] }> {
       this.log.info('Warte auf laufenden Upload …');
       await Promise.race([this.syncRun, new Promise((r) => setTimeout(r, 30_000))]);
     }
+    await this.photos.close();
   }
 
   private every(ms: number, fn: () => void): void {
@@ -205,7 +209,7 @@ export class Core extends EventEmitter<{ message: [ServerMessage] }> {
     this.emitMessage({ type: 'scan', scan: this.scan });
     const started = Date.now();
     try {
-      const result = await scanPhotos(this.cfg.photosDir, this.log.child({ mod: 'scan' }));
+      const result = await this.photos.use(() => scanPhotos(this.cfg.photosDir, this.log.child({ mod: 'scan' })));
       // Ein leeres Verzeichnis nach einem gefüllten heißt fast immer: Netzlaufwerk
       // nicht eingehängt. Dann den letzten Stand behalten (NFA-03).
       if (result.folders.length === 0 && this.folders.length > 0) {
@@ -662,7 +666,9 @@ export class Core extends EventEmitter<{ message: [ServerMessage] }> {
     const restartApplies = Boolean(this.shelly) && this.cfg.restartAfterSync && !inRestartWindow;
     this.setSync({ phase: 'preparing', done: 0, total: 0, lastError: null, restartSkipped: null });
     try {
-      const result = await runSync(this.named, {
+      // Netzlaufwerk für den ganzen Lauf einhängen: Schlägt das fehl, bricht der
+      // Sync gleich ab, statt jedes Bild einzeln scheitern zu lassen.
+      const result = await this.photos.use(() => runSync(this.named, {
         card,
         cache: this.cache,
         store: this.store,
@@ -676,7 +682,7 @@ export class Core extends EventEmitter<{ message: [ServerMessage] }> {
             total: p.total,
             ...(restartApplies && p.phase !== 'preparing' && p.total > 0 ? { restartPlanned: true } : {}),
           }),
-      });
+      }));
       this.store.set('cardReclaimableBytes', result.reclaimableBytes);
       if (result.freeBytes !== null) {
         this.store.set('cardFreeBytes', result.freeBytes);

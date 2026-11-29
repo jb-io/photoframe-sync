@@ -20,6 +20,12 @@ ENV NODE_ENV=production \
     CACHE_DIR=/cache \
     TZ=Europe/Berlin
 WORKDIR /app
+# cifs-utils für PHOTOS_MOUNT: mount.cifs braucht SUID, damit der Benutzer node
+# eine fstab-Freigabe mit Option „users“ selbst einhängen darf.
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends cifs-utils \
+ && rm -rf /var/lib/apt/lists/* \
+ && chmod u+s /usr/sbin/mount.cifs
 COPY --from=build /app/package.json ./
 COPY --from=build /app/node_modules ./node_modules
 COPY --from=build /app/dist ./dist
